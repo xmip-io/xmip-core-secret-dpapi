@@ -23,7 +23,7 @@ zeroize = "1"
 # CryptProtectData, CryptUnprotectData and LocalFree, called in the one file
 # src/crypt_protect.rs (ADR-0050, amendment 2026-09-25). User scope only:
 # machine scope would let any account on the machine open the key.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security_Cryptography",
 ] }

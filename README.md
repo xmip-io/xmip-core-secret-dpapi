@@ -1,7 +1,7 @@
 # xmip-core-secret-dpapi
 
 Windows DPAPI as the key home's store (ADR-0063 clause 4). A technology of
-[xmip-core-secret](https://github.com/IlleNilsson/xmip-core-secret).
+[xmip-core-secret](https://github.com/xmip-io/xmip-core-secret).
 
 A key-encryption key is thirty-two random bytes, sealed by `CryptProtectData`
 in user scope under the Service Identity and written to
@@ -35,4 +35,4 @@ instances, the file on disk is not the key and its access list is the
 Service Identity's and `SYSTEM`'s alone, a missing key is refused by name,
 a key file renamed to another name does not open, an existing key is never
 replaced. The workflow is manual-only and calls the versioned shared workflow
-at `IlleNilsson/.github@v1`.
+at `xmip-io/.github@v1`.

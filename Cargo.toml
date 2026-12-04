@@ -3,7 +3,7 @@ name = "xmip-core-secret-dpapi"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/IlleNilsson/xmip-core-secret-dpapi"
+repository = "https://github.com/xmip-io/xmip-core-secret-dpapi"
 description = "Windows DPAPI: a key-encryption key in a file sealed by CryptProtectData under the Service Identity. A xmip-core-secret technology."
 publish.workspace = true
 

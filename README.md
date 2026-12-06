@@ -1,6 +1,6 @@
 # xmip-core-secret-dpapi
 
-Windows DPAPI as the key home's store (ADR-0063 clause 4). A technology of
+Windows DPAPI (Data Protection API) as the key home's store (ADR-0063 clause 4). A technology of
 [xmip-core-secret](https://github.com/xmip-io/xmip-core-secret).
 
 A key-encryption key is thirty-two random bytes, sealed by `CryptProtectData`
@@ -25,13 +25,13 @@ where its pointers come from, how long they live and who frees them.
 `Cargo.toml` sets `unsafe_code = "deny"`, and `test/Unsafe.Test.ps1` in the
 estate lists the file. The unsealed key is wiped in DPAPI's own buffer before
 it is freed. Machine scope is never used: it would let any account on the
-machine open the key. Until 2026-09-25 the calls went through the
-`windows-dpapi` crate, built on the unmaintained `winapi`.
+machine open the key. The calls are made here rather than through the
+`windows-dpapi` crate, which is built on the unmaintained `winapi`.
 
 ## Verification
 
 Tested on Windows: a key wraps and unwraps through DPAPI across two store
-instances, the file on disk is not the key and its access list is the
+instances, the file written is not the key and its access list is the
 Service Identity's and `SYSTEM`'s alone, a missing key is refused by name,
 a key file renamed to another name does not open, an existing key is never
 replaced. The workflow is manual-only and calls the versioned shared workflow

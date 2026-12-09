@@ -32,6 +32,7 @@ use zeroize::Zeroizing;
 
 /// Key-encryption keys as DPAPI-sealed files in one directory.
 #[cfg(windows)]
+#[derive(Debug)]
 pub struct Dpapi {
     keys: KeyDirectory,
 }
@@ -106,7 +107,7 @@ mod tests {
     }
 
     fn name(text: &str) -> KekName {
-        KekName::new(text).expect("name")
+        KekName::new(text).expect("the key's name should be valid")
     }
 
     #[test]
@@ -114,12 +115,22 @@ mod tests {
         let (_folder, dir) = directory("round");
         let store = Held::new(Dpapi::new(&dir));
         let key = DataKey::generate();
-        let wrapped = store.wrap(&name("runtime"), &key).expect("wrapped");
+        let wrapped = store
+            .wrap(&name("runtime"), &key)
+            .expect("the key should be wrapped");
         let again = Held::new(Dpapi::new(&dir));
-        let back = again.unwrap(&name("runtime"), &wrapped).expect("unwrapped");
+        let back = again
+            .unwrap(&name("runtime"), &wrapped)
+            .expect("the wrapped key should unwrap");
         // The same key seals what the other opens.
-        let sealed = key.seal(b"a", b"payload").expect("sealed");
-        assert_eq!(back.open(b"a", &sealed).expect("opened"), b"payload");
+        let sealed = key
+            .seal(b"a", b"payload")
+            .expect("the text should be sealed");
+        assert_eq!(
+            back.open(b"a", &sealed)
+                .expect("the sealed text should open"),
+            b"payload"
+        );
         assert_eq!(store.store().technology, "dpapi");
     }
 
@@ -127,12 +138,16 @@ mod tests {
     fn the_file_on_disk_is_not_the_key() {
         let (_folder, dir) = directory("sealed");
         let holder = Dpapi::new(&dir);
-        holder.create(&name("k"), &[7u8; 32]).expect("created");
-        let on_disk = fs::read(dir.join("k.kek")).expect("file");
+        holder
+            .create(&name("k"), &[7u8; 32])
+            .expect("the key should be created");
+        let on_disk = fs::read(dir.join("k.kek")).expect("the key file should be read");
         assert!(!on_disk.windows(32).any(|w| w == [7u8; 32]));
         // And it is a private file: this user and SYSTEM, no one else.
-        let private = secret::private_file::owner_only(false).expect("the list");
-        let described = secret::private_file::described(&dir.join("k.kek")).expect("read");
+        let private =
+            secret::private_file::owner_only(false).expect("the owner-only list should be written");
+        let described = secret::private_file::described(&dir.join("k.kek"))
+            .expect("the key file's access list should be described");
         assert_eq!(described, private);
     }
 
@@ -152,8 +167,11 @@ mod tests {
     fn a_key_file_renamed_to_another_name_does_not_open() {
         let (_folder, dir) = directory("renamed");
         let holder = Dpapi::new(&dir);
-        holder.create(&name("one"), &[7u8; 32]).expect("created");
-        fs::rename(dir.join("one.kek"), dir.join("two.kek")).expect("renamed");
+        holder
+            .create(&name("one"), &[7u8; 32])
+            .expect("the key should be created");
+        fs::rename(dir.join("one.kek"), dir.join("two.kek"))
+            .expect("the key file should be renamed");
         assert_matches!(holder.read(&name("two")), Err(SecretError::Store { .. }));
     }
 
@@ -161,9 +179,14 @@ mod tests {
     fn an_existing_key_is_never_replaced() {
         let (_folder, dir) = directory("replace");
         let holder = Dpapi::new(&dir);
-        holder.create(&name("k"), &[1u8; 32]).expect("created");
+        holder
+            .create(&name("k"), &[1u8; 32])
+            .expect("the key should be created");
         assert!(holder.create(&name("k"), &[2u8; 32]).is_err());
-        let kept = holder.read(&name("k")).expect("read").expect("held");
+        let kept = holder
+            .read(&name("k"))
+            .expect("the key should be read")
+            .expect("the key should be held");
         assert_eq!(kept.as_slice(), &[1u8; 32]);
     }
 }

@@ -110,13 +110,14 @@ pub(crate) fn unprotect(sealed: &[u8], entropy: &[u8]) -> Result<Zeroizing<Vec<u
 /// the call. DPAPI declares the pointer mutable and does not write through
 /// an input blob.
 fn borrowed(data: &[u8]) -> Result<CRYPT_INTEGER_BLOB> {
+    let Ok(length) = u32::try_from(data.len()) else {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("{} bytes is more than DPAPI takes", data.len()),
+        ));
+    };
     Ok(CRYPT_INTEGER_BLOB {
-        cbData: u32::try_from(data.len()).map_err(|_| {
-            Error::new(
-                ErrorKind::InvalidInput,
-                format!("{} bytes is more than DPAPI takes", data.len()),
-            )
-        })?,
+        cbData: length,
         pbData: data.as_ptr().cast_mut(),
     })
 }

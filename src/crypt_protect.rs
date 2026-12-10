@@ -7,8 +7,12 @@
 //! block says where its pointers come from, how long they live and who frees
 //! what they hand back. Machine scope is never asked for: it would let any
 //! account on the machine open the key.
-#![allow(unsafe_code)]
+#![expect(
+    unsafe_code,
+    reason = "DPAPI is a C interface and is reached no other way"
+)]
 
+use std::io::{Error, ErrorKind, Result};
 use std::ptr;
 use std::slice;
 
@@ -24,7 +28,7 @@ use zeroize::{Zeroize, Zeroizing};
 ///
 /// The data is larger than DPAPI takes, or Windows refused, with its error
 /// code.
-pub(crate) fn protect(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn protect(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>> {
     let input = borrowed(data)?;
     let salt = borrowed(entropy)?;
     let mut output = CRYPT_INTEGER_BLOB {
@@ -50,7 +54,10 @@ pub(crate) fn protect(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>, String> {
     };
 
     if sealed == 0 {
-        return Err(format!("CryptProtectData failed: {}", last_error()));
+        return Err(Error::other(format!(
+            "CryptProtectData failed: {}",
+            last_error()
+        )));
     }
 
     Ok(taken(&mut output, false))
@@ -64,7 +71,7 @@ pub(crate) fn protect(data: &[u8], entropy: &[u8]) -> Result<Vec<u8>, String> {
 ///
 /// The data is larger than DPAPI takes, or Windows refused — another
 /// identity, another machine, other entropy — with its error code.
-pub(crate) fn unprotect(sealed: &[u8], entropy: &[u8]) -> Result<Zeroizing<Vec<u8>>, String> {
+pub(crate) fn unprotect(sealed: &[u8], entropy: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
     let input = borrowed(sealed)?;
     let salt = borrowed(entropy)?;
     let mut output = CRYPT_INTEGER_BLOB {
@@ -90,7 +97,10 @@ pub(crate) fn unprotect(sealed: &[u8], entropy: &[u8]) -> Result<Zeroizing<Vec<u
     };
 
     if opened == 0 {
-        return Err(format!("CryptUnprotectData failed: {}", last_error()));
+        return Err(Error::other(format!(
+            "CryptUnprotectData failed: {}",
+            last_error()
+        )));
     }
 
     Ok(Zeroizing::new(taken(&mut output, true)))
@@ -99,10 +109,15 @@ pub(crate) fn unprotect(sealed: &[u8], entropy: &[u8]) -> Result<Zeroizing<Vec<u
 /// A blob DPAPI reads: a view of `data`, which the caller keeps alive for
 /// the call. DPAPI declares the pointer mutable and does not write through
 /// an input blob.
-fn borrowed(data: &[u8]) -> Result<CRYPT_INTEGER_BLOB, String> {
+fn borrowed(data: &[u8]) -> Result<CRYPT_INTEGER_BLOB> {
+    let Ok(length) = u32::try_from(data.len()) else {
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            format!("{} bytes is more than DPAPI takes", data.len()),
+        ));
+    };
     Ok(CRYPT_INTEGER_BLOB {
-        cbData: u32::try_from(data.len())
-            .map_err(|_| format!("{} bytes is more than DPAPI takes", data.len()))?,
+        cbData: length,
         pbData: data.as_ptr().cast_mut(),
     })
 }

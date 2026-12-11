@@ -106,6 +106,10 @@ mod tests {
         (folder, directory)
     }
 
+    #[expect(
+        clippy::expect_used,
+        reason = "a test's own helper: a name the tests spell is valid or the test is wrong"
+    )]
     fn name(text: &str) -> KekName {
         KekName::new(text).expect("the key's name should be valid")
     }
